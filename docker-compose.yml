@@ -1,0 +1,44 @@
+services:
+  # ===== PostgreSQL Database =====
+  db:
+    image: postgres:17-alpine
+    container_name: maintenance-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456
+      POSTGRES_DB: smart_maintenance
+    ports:
+      - "6433:5432"
+    volumes:
+      - maintenance_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d smart_maintenance" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ===== Next.js Application =====
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maintenance-app
+    restart: unless-stopped
+    ports:
+      - "6301:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:123456@db:5432/smart_maintenance?schema=public
+      NEXTAUTH_URL: http://localhost:6301
+      AUTH_SECRET: g28hJHx/qBfHQe+OW+YZF38y1pJbALPw5GqQhuVaUw0=
+      GITHUB_ID: Ov23liVAsBMtT8LAnG5Q
+      GITHUB_SECRET: 0c5a05390dea7696a2db32b807d8f89b1e6ee7ae
+      NODE_ENV: production
+      ALLOW_REGISTRATION: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  maintenance_pgdata:
+    driver: local
